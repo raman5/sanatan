@@ -8,8 +8,14 @@ data class SubscriptionPlan(
     val label: String,
     val priceRupees: Int,
     val perMonthEquivalent: Int,
-    val badge: String? = null
+    val badge: String? = null,
+    /** Trial before the first plan charge; 0 = no trial. Configured in Firestore. */
+    val trialDays: Int = 0,
+    /** Paid when the AutoPay mandate is set up, e.g. ₹1. */
+    val trialPriceRupees: Int = 0
 ) {
+    val hasTrial: Boolean get() = trialDays > 0
+
     companion object {
         val ALL = listOf(
             SubscriptionPlan(
@@ -17,7 +23,9 @@ data class SubscriptionPlan(
                 cycle = BillingCycle.MONTHLY,
                 label = "Monthly",
                 priceRupees = 99,
-                perMonthEquivalent = 99
+                perMonthEquivalent = 99,
+                trialDays = 7,
+                trialPriceRupees = 1
             ),
             SubscriptionPlan(
                 id = "annual",
@@ -25,7 +33,9 @@ data class SubscriptionPlan(
                 label = "Annual",
                 priceRupees = 599,
                 perMonthEquivalent = 599 / 12,
-                badge = "Best value"
+                badge = "Best value",
+                trialDays = 7,
+                trialPriceRupees = 1
             )
         )
     }

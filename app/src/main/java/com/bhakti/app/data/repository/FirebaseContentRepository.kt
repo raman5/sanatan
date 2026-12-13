@@ -277,7 +277,9 @@ class FirebaseContentRepository(context: Context) : ContentRepository {
             label = getString("label") ?: return null,
             priceRupees = (getLong("priceRupees") ?: return null).toInt(),
             perMonthEquivalent = (getLong("perMonthEquivalent") ?: 0L).toInt(),
-            badge = getString("badge")
+            badge = getString("badge"),
+            trialDays = (getLong("trialDays") ?: 0L).toInt(),
+            trialPriceRupees = (getLong("trialPriceRupees") ?: 0L).toInt()
         )
     }
 

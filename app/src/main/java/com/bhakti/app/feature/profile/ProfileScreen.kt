@@ -193,7 +193,11 @@ fun ProfileScreen(navController: NavHostController, modifier: Modifier = Modifie
                         style = MaterialTheme.typography.bodyMedium
                     )
                     sub.renewalDateIso?.let {
-                        val label = if (sub.status == SubscriptionStatus.CANCELLED) "Access until" else "Renews on"
+                        val label = when (sub.status) {
+                            SubscriptionStatus.CANCELLED -> "Access until"
+                            SubscriptionStatus.TRIAL -> "Trial ends - first charge on"
+                            else -> "Renews on"
+                        }
                         Text("$label $it", style = MaterialTheme.typography.bodyMedium)
                     }
                     val canCancel = sub.status == SubscriptionStatus.ACTIVE ||

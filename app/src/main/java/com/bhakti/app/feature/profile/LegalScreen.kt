@@ -48,9 +48,9 @@ fun LegalScreen(navController: NavHostController) {
 
         Text("In short", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 6.dp))
         Text(
-            "• Bhakti costs ₹99 a month or ₹599 a year, paid through Razorpay. It renews automatically until you cancel.\n" +
+            "• New subscribers start with a 7-day trial for ₹1. Then Bhakti costs ₹99 a month or ₹599 a year, paid by AutoPay through Razorpay, until you cancel.\n" +
                 "• Cancel any time in Profile. You won't be charged again and keep access until the end of the period you paid for.\n" +
-                "• Payments for a period that has started aren't refunded. Charges made by mistake are refunded if you email us within 7 days.\n" +
+                "• The ₹1 trial and payments for a period that has started aren't refunded. Charges made by mistake are refunded if you email us within 7 days.\n" +
                 "• You sign in with Google so your subscription stays linked to you. We get your name and email address, never your payment details.\n" +
                 "• Your routine, japa counts and progress stay on this phone.",
             style = MaterialTheme.typography.bodyMedium

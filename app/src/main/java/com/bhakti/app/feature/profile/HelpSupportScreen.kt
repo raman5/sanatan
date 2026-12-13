@@ -35,7 +35,8 @@ fun HelpSupportScreen(navController: NavHostController) {
         )
         Text(
             "\nFrequently asked\n\n" +
-                "• How much does Bhakti cost? ₹99 a month or ₹599 a year. It renews automatically until you cancel.\n" +
+                "• How much does Bhakti cost? Start with a 7-day trial for ₹1, then ₹99 a month or ₹599 a year. " +
+                "It renews automatically until you cancel. Cancel before the trial ends and you won't be charged the plan price.\n" +
                 "• How do I cancel? Profile > Subscription > Cancel subscription. You won't be charged again " +
                 "and keep access until the end of the period you paid for.\n" +
                 "• I was charged by mistake. Email us within 7 days with the payment details and we'll refund it.\n" +

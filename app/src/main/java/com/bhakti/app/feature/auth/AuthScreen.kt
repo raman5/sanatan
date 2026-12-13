@@ -1,6 +1,44 @@
 package com.bhakti.app.feature.auth
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.sp
+import com.bhakti.app.core.ui.CosmicBackdrop
+import com.bhakti.app.core.ui.DeityFan
+import com.bhakti.app.core.ui.MandalaMotif
+import com.bhakti.app.feature.profile.LegalLinks
+import com.bhakti.app.ui.theme.Ink
+import com.bhakti.app.ui.theme.Marigold
+import com.bhakti.app.ui.theme.SaffronDeep
+import com.bhakti.app.ui.theme.Starlight
+import com.bhakti.app.ui.theme.Vermilion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,48 +109,153 @@ private fun GoogleSignIn(navController: NavHostController) {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text("🙏 Welcome to Bhakti", style = MaterialTheme.typography.displaySmall)
-        Text(
-            "Sign in to begin your daily devotional journey.",
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(top = 8.dp, bottom = 28.dp)
+    val mandalaTurn by rememberInfiniteTransition(label = "authMandala").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 60000, easing = LinearEasing)),
+        label = "authMandalaRotation"
+    )
+
+    CosmicBackdrop {
+        MandalaMotif(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 90.dp)
+                .size(360.dp)
+                .graphicsLayer { rotationZ = mandalaTurn },
+            color = Marigold,
+            alpha = 0.16f,
+            petals = 16
         )
 
-        Button(
-            onClick = { signIn() },
-            enabled = !signingIn,
-            modifier = Modifier.fillMaxWidth()
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (signingIn) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            } else {
-                Text("Continue with Google")
-            }
-        }
+            Spacer(Modifier.weight(0.6f))
+            DeityFan(cardWidth = 112.dp, modifier = Modifier.height(190.dp))
+            Spacer(Modifier.height(36.dp))
 
-        error?.let {
             Text(
-                it,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 12.dp)
+                "Bhakti",
+                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp),
+                color = Starlight
+            )
+            Text(
+                "Your daily devotion, in one app.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Starlight.copy(alpha = 0.78f),
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 18.dp)
+            ) {
+                listOf("🛕 Pooja", "📿 Naam Japa", "🕉️ Mantras").forEach { FeaturePill(it) }
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            GoogleButton(loading = signingIn, onClick = { signIn() })
+
+            error?.let {
+                Surface(
+                    color = Vermilion.copy(alpha = 0.22f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                ) {
+                    Text(
+                        it,
+                        color = Starlight,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+            }
+
+            Text(
+                legalLine(),
+                style = MaterialTheme.typography.bodySmall,
+                color = Starlight.copy(alpha = 0.7f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 16.dp)
+            )
+            Text(
+                "Your routine and japa progress stay on this phone.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Starlight.copy(alpha = 0.5f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 4.dp)
             )
         }
+    }
+}
 
+@Composable
+private fun FeaturePill(label: String) {
+    Surface(
+        color = Starlight.copy(alpha = 0.1f),
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, Starlight.copy(alpha = 0.18f))
+    ) {
         Text(
-            "We use your Google account only to keep your subscription linked to you. " +
-                "Your routine and japa progress stay on this phone.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 16.dp)
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = Starlight.copy(alpha = 0.9f),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
         )
     }
+}
+
+/** White pill in Google's sign-in button style (light theme, neutral "G" mark). */
+@Composable
+private fun GoogleButton(loading: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        enabled = !loading,
+        color = Color.White,
+        shape = RoundedCornerShape(50),
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (loading) {
+                CircularProgressIndicator(color = SaffronDeep, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(12.dp))
+                Text("Signing in…", style = MaterialTheme.typography.titleMedium, color = Ink)
+            } else {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .border(1.dp, Color(0xFFDADCE0), CircleShape)
+                ) {
+                    Text("G", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFF4285F4))
+                }
+                Spacer(Modifier.width(12.dp))
+                Text("Continue with Google", style = MaterialTheme.typography.titleMedium, color = Ink)
+            }
+        }
+    }
+}
+
+private fun legalLine(): AnnotatedString = buildAnnotatedString {
+    val linkStyle = TextLinkStyles(SpanStyle(color = Marigold, textDecoration = TextDecoration.Underline))
+    append("By continuing, you agree to our ")
+    withLink(LinkAnnotation.Url(LegalLinks.TERMS, linkStyle)) { append("Terms") }
+    append(" and ")
+    withLink(LinkAnnotation.Url(LegalLinks.PRIVACY_POLICY, linkStyle)) { append("Privacy Policy") }
+    append(".")
 }
 
 @Composable

@@ -40,10 +40,16 @@ const PAID_THROUGH_STATUSES = new Set(['cancelled', 'halted', 'paused', 'complet
 
 /**
  * What a Razorpay subscription entity means for the user's access.
- * `currentPeriodEndMs` is null until the first charge (e.g. during a trial).
+ * `currentPeriodEndMs` is the end of the paid period, or of the trial.
  */
-function entitlementFromSubscription(sub, nowMs = Date.now()) {
-  const currentPeriodEndMs = sub.current_end ? sub.current_end * 1000 : null;
+function entitlementFromSubscription(sub, nowMs = Date.now(), { wasAuthorised = false } = {}) {
+  // Before the first plan charge there's no billing period yet; a trial runs
+  // until the scheduled first charge (start_at). That date also counts for a
+  // trial cancelled early - but only if the customer actually authorised it
+  // (paid the trial amount), never for an abandoned checkout.
+  const trialEndMs = !sub.current_end && sub.start_at ? sub.start_at * 1000 : null;
+  const inOrAfterTrial = sub.status === 'authenticated' || (wasAuthorised && PAID_THROUGH_STATUSES.has(sub.status));
+  const currentPeriodEndMs = sub.current_end ? sub.current_end * 1000 : (inOrAfterTrial ? trialEndMs : null);
   const hasAccess =
     ACCESS_STATUSES.has(sub.status) ||
     (PAID_THROUGH_STATUSES.has(sub.status) && currentPeriodEndMs !== null && currentPeriodEndMs > nowMs);

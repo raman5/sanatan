@@ -53,3 +53,33 @@ test('entitlement: cancelled keeps access only until the paid period ends', () =
   assert.equal(entitlementFromSubscription({ status: 'cancelled', current_end: past }, now).hasAccess, false);
   assert.equal(entitlementFromSubscription({ status: 'halted', current_end: past }, now).hasAccess, false);
 });
+
+test('entitlement: a ₹1 trial gives access until the first scheduled charge', () => {
+  const now = Date.UTC(2026, 9, 19);
+  const firstCharge = Math.floor(now / 1000) + 7 * 86400;
+  const trial = entitlementFromSubscription({ status: 'authenticated', current_end: null, start_at: firstCharge }, now);
+  assert.equal(trial.hasAccess, true);
+  assert.equal(trial.currentPeriodEndMs, firstCharge * 1000);
+
+  // Once billing starts, the real billing period takes over.
+  const billed = entitlementFromSubscription({ status: 'active', current_end: firstCharge + 30 * 86400, start_at: firstCharge }, now);
+  assert.equal(billed.currentPeriodEndMs, (firstCharge + 30 * 86400) * 1000);
+
+  // An unpaid checkout ("created") never grants access, even with a start date.
+  assert.equal(entitlementFromSubscription({ status: 'created', current_end: null, start_at: firstCharge }, now).hasAccess, false);
+});
+
+test('entitlement: a trial cancelled early keeps access to the trial end, abandoned checkouts never do', () => {
+  const now = Date.UTC(2026, 9, 19);
+  const trialEnd = Math.floor(now / 1000) + 5 * 86400;
+  const cancelledTrial = { status: 'cancelled', current_end: null, start_at: trialEnd };
+
+  const paidTrial = entitlementFromSubscription(cancelledTrial, now, { wasAuthorised: true });
+  assert.equal(paidTrial.hasAccess, true);
+  assert.equal(paidTrial.currentPeriodEndMs, trialEnd * 1000);
+
+  // Same subscription, but the customer never authorised it (closed checkout).
+  assert.equal(entitlementFromSubscription(cancelledTrial, now).hasAccess, false);
+  // After the trial date has passed, access ends.
+  assert.equal(entitlementFromSubscription(cancelledTrial, (trialEnd + 60) * 1000, { wasAuthorised: true }).hasAccess, false);
+});

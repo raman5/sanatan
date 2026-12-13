@@ -51,7 +51,12 @@ function rzp(method, path, body) {
 
 /** Writes `entitlements/{uid}` from a Razorpay subscription entity. */
 async function saveEntitlement(uid, planKey, sub, eventCreatedAt = null) {
-  const { status, hasAccess, currentPeriodEndMs } = entitlementFromSubscription(sub);
+  const subRef = db.collection('razorpaySubscriptions').doc(sub.id);
+  const prior = (await subRef.get()).data();
+  // Sticky once true: survives a later cancellation (trial access, one-trial rule).
+  const wasAuthorised = prior?.wasAuthorised === true || AUTHORISED_STATUSES.has(sub.status) || sub.paid_count > 0;
+
+  const { status, hasAccess, currentPeriodEndMs } = entitlementFromSubscription(sub, Date.now(), { wasAuthorised });
   const data = {
     subscriptionId: sub.id,
     planKey,
@@ -61,12 +66,27 @@ async function saveEntitlement(uid, planKey, sub, eventCreatedAt = null) {
     updatedAt: admin.firestore.FieldValue.serverTimestamp()
   };
   if (eventCreatedAt) data.lastEventAt = eventCreatedAt;
+  // Lets the app show the trial offer only to accounts that haven't had one.
+  if (wasAuthorised) data.trialUsed = true;
   await db.collection('entitlements').doc(uid).set(data, { merge: true });
-  await db.collection('razorpaySubscriptions').doc(sub.id).set(
-    { status, updatedAt: admin.firestore.FieldValue.serverTimestamp() },
-    { merge: true }
-  );
+
+  const record = { status, updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+  if (wasAuthorised) record.wasAuthorised = true;
+  await subRef.set(record, { merge: true });
   return { status, hasAccess, currentPeriodEndMs };
+}
+
+// Statuses only reachable after the customer approved the mandate / paid.
+const AUTHORISED_STATUSES = new Set(['authenticated', 'active', 'pending', 'halted', 'paused', 'completed']);
+
+/**
+ * One trial per account: any earlier subscription the customer actually
+ * authorised counts. An abandoned checkout (created, then cancelled or
+ * expired without paying) does not.
+ */
+async function hasUsedTrial(uid) {
+  const earlier = await db.collection('razorpaySubscriptions').where('uid', '==', uid).get();
+  return earlier.docs.some((d) => d.data().wasAuthorised === true);
 }
 
 exports.createSubscription = onCall(callableOpts, async (request) => {
@@ -87,16 +107,24 @@ exports.createSubscription = onCall(callableOpts, async (request) => {
     throw new HttpsError('already-exists', 'You already have an active subscription.');
   }
 
+  const trial = plan.trialDays > 0 && !(await hasUsedTrial(uid));
   const body = {
     plan_id: plan.razorpayPlanId,
     total_count: plan.totalCount || DEFAULT_TOTAL_COUNT[plan.cycle] || 12,
     quantity: 1,
     customer_notify: 1,
-    notes: { uid, planKey }
+    notes: { uid, planKey, trial: trial ? 'yes' : 'no' }
   };
-  // Optional free/₹1 trial: the mandate is authorised now, first charge later.
-  if (plan.trialDays > 0) {
+  // Trial: the AutoPay mandate is authorised today and the first plan charge
+  // is scheduled for when the trial ends. The trial price (e.g. ₹1) is taken
+  // as an upfront amount during that authorisation.
+  if (trial) {
     body.start_at = Math.floor(Date.now() / 1000) + plan.trialDays * 24 * 60 * 60;
+    if (plan.trialPriceRupees > 0) {
+      body.addons = [{
+        item: { name: `${plan.trialDays}-day trial`, amount: Math.round(plan.trialPriceRupees * 100), currency: 'INR' }
+      }];
+    }
   }
 
   let sub;
@@ -114,7 +142,12 @@ exports.createSubscription = onCall(callableOpts, async (request) => {
     createdAt: admin.firestore.FieldValue.serverTimestamp()
   });
 
-  return { subscriptionId: sub.id, keyId: RAZORPAY_KEY_ID.value() };
+  return {
+    subscriptionId: sub.id,
+    keyId: RAZORPAY_KEY_ID.value(),
+    trial,
+    amountTodayRupees: trial ? (plan.trialPriceRupees || 0) : plan.priceRupees
+  };
 });
 
 exports.verifySubscription = onCall(callableOpts, async (request) => {
@@ -142,9 +175,12 @@ exports.cancelSubscription = onCall(callableOpts, async (request) => {
   if (!ent?.subscriptionId) {
     throw new HttpsError('not-found', 'No subscription to cancel.');
   }
-  // Cancel at cycle end: no further charges, access continues until the
-  // period that was already paid for is over.
-  const sub = await rzp('POST', `/subscriptions/${ent.subscriptionId}/cancel`, { cancel_at_cycle_end: 1 });
+  // Paid period: cancel at cycle end - no further charges, access continues
+  // until the paid period is over. Trial (no billing period yet): cancel now
+  // so the plan price is never charged; access runs to the trial end date.
+  const current = await rzp('GET', `/subscriptions/${ent.subscriptionId}`);
+  const atCycleEnd = current.status === 'authenticated' ? 0 : 1;
+  const sub = await rzp('POST', `/subscriptions/${ent.subscriptionId}/cancel`, { cancel_at_cycle_end: atCycleEnd });
   const result = await saveEntitlement(uid, ent.planKey, sub);
   return { status: result.status, hasAccess: result.hasAccess, currentPeriodEnd: result.currentPeriodEndMs };
 });

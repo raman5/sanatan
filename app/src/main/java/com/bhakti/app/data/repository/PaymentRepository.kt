@@ -18,7 +18,9 @@ data class Entitlement(
     val status: String,
     val hasAccess: Boolean,
     val planKey: String?,
-    val currentPeriodEndMs: Long?
+    val currentPeriodEndMs: Long?,
+    /** This account already had a trial - the next subscription starts paid. */
+    val trialUsed: Boolean = false
 ) {
     /** Access right now - a cancelled plan stays usable until its paid period ends. */
     fun isActive(nowMs: Long = System.currentTimeMillis()): Boolean =
@@ -30,8 +32,13 @@ data class Entitlement(
     }
 }
 
-/** What Razorpay Checkout needs to open for a new subscription. */
-data class CheckoutTicket(val subscriptionId: String, val keyId: String)
+/** What Razorpay Checkout needs to open for a new subscription, and what the user pays today. */
+data class CheckoutTicket(
+    val subscriptionId: String,
+    val keyId: String,
+    val trial: Boolean = false,
+    val amountTodayRupees: Int? = null
+)
 
 /** Razorpay's Checkout success data, passed back to the server to verify. */
 data class CheckoutResult(val paymentId: String, val subscriptionId: String, val signature: String)
@@ -66,7 +73,8 @@ class RazorpayPaymentRepository(private val context: Context) : PaymentRepositor
                         status = snapshot.getString("status") ?: "none",
                         hasAccess = snapshot.getBoolean("hasAccess") ?: false,
                         planKey = snapshot.getString("planKey"),
-                        currentPeriodEndMs = snapshot.getTimestamp("currentPeriodEnd")?.toDate()?.time
+                        currentPeriodEndMs = snapshot.getTimestamp("currentPeriodEnd")?.toDate()?.time,
+                        trialUsed = snapshot.getBoolean("trialUsed") ?: false
                     )
                 )
             }
@@ -76,7 +84,9 @@ class RazorpayPaymentRepository(private val context: Context) : PaymentRepositor
     override suspend fun startSubscription(planKey: String): Result<CheckoutTicket> = call("createSubscription", mapOf("planKey" to planKey)) { data ->
         CheckoutTicket(
             subscriptionId = data["subscriptionId"] as String,
-            keyId = data["keyId"] as String
+            keyId = data["keyId"] as String,
+            trial = data["trial"] as? Boolean ?: false,
+            amountTodayRupees = (data["amountTodayRupees"] as? Number)?.toInt()
         )
     }
 
